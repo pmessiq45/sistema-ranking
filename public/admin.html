@@ -1,0 +1,154 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <title>Administração do Rank</title>
+    <style>
+        body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; background-color: #f0f2f5; display: flex; flex-direction: column; align-items: center; margin-top: 50px; color: #333; }
+        .cartao { background-color: #ffffff; padding: 30px; border-radius: 10px; box-shadow: 0 4px 12px rgba(0,0,0,0.1); width: 350px; text-align: center; }
+        .cartao h1 { margin-top: 0; font-size: 24px; color: #2c3e50; }
+        input { width: 100%; padding: 12px; margin-bottom: 10px; border: 1px solid #ccc; border-radius: 5px; box-sizing: border-box; font-size: 14px; }
+        
+        .btn-principal { width: 100%; padding: 12px; background-color: #27ae60; color: white; border: none; border-radius: 5px; font-size: 16px; font-weight: bold; cursor: pointer; transition: 0.3s; margin-bottom: 10px; }
+        .btn-principal:hover { background-color: #219150; }
+        .btn-cancelar { width: 100%; padding: 10px; background-color: #95a5a6; color: white; border: none; border-radius: 5px; font-size: 14px; cursor: pointer; display: none; margin-bottom: 10px; }
+        
+        .lista-admin { margin-top: 25px; border-top: 2px solid #eee; padding-top: 15px; text-align: left; list-style: none; padding-left: 0; }
+        .item-admin { display: flex; justify-content: space-between; align-items: center; background: #f8f9fa; padding: 10px; margin-bottom: 8px; border-radius: 5px; border-left: 4px solid #3498db; }
+        
+        .grupo-botoes { display: flex; gap: 5px; }
+        .btn-editar { background-color: #f39c12; color: white; border: none; padding: 6px 10px; border-radius: 4px; cursor: pointer; font-size: 12px; font-weight: bold; }
+        .btn-excluir { background-color: #e74c3c; color: white; border: none; padding: 6px 10px; border-radius: 4px; cursor: pointer; font-size: 12px; font-weight: bold; }
+        
+        .link-voltar { display: inline-block; margin-top: 20px; color: #3498db; text-decoration: none; font-size: 14px; font-weight: bold; }
+    </style>
+</head>
+<body>
+
+    <div class="cartao">
+        <h1 id="titulo-form">Área do Admin 🔒</h1>
+        
+        <form id="form-admin">
+            <input type="hidden" id="id-item" value="">
+            <input type="text" id="nome" placeholder="Nome do Item" required>
+            <input type="number" id="pontos" placeholder="Pontuação" required>
+            <input type="password" id="senha" placeholder="Sua Senha de Admin" required>
+            
+            <button type="submit" class="btn-principal" id="btn-submit">Adicionar ao Rank</button>
+            <button type="button" class="btn-cancelar" id="btn-cancelar">Cancelar Edição</button>
+        </form>
+
+        <ul class="lista-admin" id="lista-itens-admin">
+            <p style="text-align: center; color: #7f8c8d; font-size: 14px;">Carregando itens...</p>
+        </ul>
+
+        <a href="/" class="link-voltar">⬅ Voltar para o Ranking</a>
+    </div>
+
+    <script>
+        const form = document.getElementById('form-admin');
+        const inputId = document.getElementById('id-item');
+        const inputNome = document.getElementById('nome');
+        const inputPontos = document.getElementById('pontos');
+        const inputSenha = document.getElementById('senha');
+        const btnSubmit = document.getElementById('btn-submit');
+        const btnCancelar = document.getElementById('btn-cancelar');
+        const tituloForm = document.getElementById('titulo-form');
+
+        async function carregarListaAdmin() {
+            const resposta = await fetch('/api/ranking');
+            const dados = await resposta.json();
+            const lista = document.getElementById('lista-itens-admin');
+            lista.innerHTML = '';
+
+            dados.forEach(item => {
+                const li = document.createElement('li');
+                li.className = 'item-admin';
+                li.innerHTML = `
+                    <span style="font-size: 14px; font-weight: bold; color: #34495e;">${item.nome} (${item.pontos})</span>
+                    <div class="grupo-botoes">
+                        <button type="button" class="btn-editar" onclick="prepararEdicao('${item._id}', '${item.nome}', ${item.pontos})">Editar</button>
+                        <button type="button" class="btn-excluir" onclick="deletarItem('${item._id}')">Excluir</button>
+                    </div>
+                `;
+                lista.appendChild(li);
+            });
+        }
+
+        window.prepararEdicao = function(id, nome, pontos) {
+            inputId.value = id;
+            inputNome.value = nome;
+            inputPontos.value = pontos;
+            tituloForm.innerHTML = 'Editando Item ✏️';
+            btnSubmit.innerHTML = 'Salvar Alterações';
+            btnSubmit.style.backgroundColor = '#f39c12';
+            btnCancelar.style.display = 'block';
+        };
+
+        btnCancelar.addEventListener('click', () => {
+            inputId.value = '';
+            form.reset();
+            tituloForm.innerHTML = 'Área do Admin 🔒';
+            btnSubmit.innerHTML = 'Adicionar ao Rank';
+            btnSubmit.style.backgroundColor = '#27ae60';
+            btnCancelar.style.display = 'none';
+        });
+
+        // Função para Deletar
+        window.deletarItem = async function(id) {
+            const senha = inputSenha.value;
+            if (!senha) {
+                alert('Por favor, digite sua Senha de Admin no campo de senha antes de clicar em Excluir.');
+                return;
+            }
+
+            if (confirm('Tem certeza que deseja excluir este item?')) {
+                const resposta = await fetch('/api/delete/' + id, {
+                    method: 'DELETE',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ senha })
+                });
+
+                const resultado = await resposta.json();
+                if (resposta.ok) {
+                    alert(resultado.mensagem);
+                    carregarListaAdmin();
+                } else {
+                    alert('Erro: ' + resultado.erro);
+                }
+            }
+        };
+
+        // Função para Salvar/Editar
+        form.addEventListener('submit', async (evento) => {
+            evento.preventDefault();
+            
+            const id = inputId.value;
+            const nome = inputNome.value;
+            const pontos = inputPontos.value;
+            const senha = inputSenha.value;
+
+            let url = id ? '/api/update/' + id : '/api/add';
+            let metodo = id ? 'PUT' : 'POST';
+
+            const resposta = await fetch(url, {
+                method: metodo,
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ nome, pontos, senha })
+            });
+
+            const resultado = await resposta.json();
+            
+            if (resposta.ok) {
+                alert(resultado.mensagem);
+                btnCancelar.click(); 
+                carregarListaAdmin();
+            } else {
+                alert('Erro: ' + resultado.erro);
+            }
+        });
+
+        carregarListaAdmin();
+    </script>
+</body>
+</html>
